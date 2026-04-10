@@ -1,0 +1,319 @@
+// Prisma Schema for QR Payment System
+// Production-grade schema with financial transaction safety
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// CORE ENTITIES
+// ============================================================================
+
+model Table {
+  id        String   @id @default(uuid())
+  number    Int      @unique
+  name      String?
+  capacity  Int      @default(4)
+  isActive  Boolean  @default(true)
+  qrSecret  String   @unique // Secret for QR token generation
+  
+  bills     Bill[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  @@index([isActive])
+  @@map("tables")
+}
+
+enum BillStatus {
+  OPEN
+  PARTIALLY_PAID
+  PAID
+  LOCKED
+  CANCELED
+}
+
+model Bill {
+  id            String     @id @default(uuid())
+  tableId       String
+  table         Table      @relation(fields: [tableId], references: [id])
+  
+  status        BillStatus @default(OPEN)
+  version       Int        @default(0) // Optimistic locking
+  
+  // Monetary values as Decimal for precision
+  subtotal      Decimal    @db.Decimal(10, 2)
+  taxRate       Decimal    @db.Decimal(5, 4) // e.g., 0.0900 for 9%
+  taxAmount     Decimal    @db.Decimal(10, 2)
+  serviceCharge Decimal    @db.Decimal(10, 2) @default(0)
+  grandTotal    Decimal    @db.Decimal(10, 2)
+  
+  currency      String     @default("TRY")
+  
+  items         BillItem[]
+  payments      Payment[]
+  sessions      CustomerSession[]
+  
+  openedAt      DateTime   @default(now())
+  closedAt      DateTime?
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime?
+
+  @@index([tableId, status])
+  @@index([status, createdAt])
+  @@map("bills")
+}
+
+model BillItem {
+  id                String   @id @default(uuid())
+  billId            String
+  bill              Bill     @relation(fields: [billId], references: [id])
+  
+  name              String
+  quantity          Int
+  unitPrice         Decimal  @db.Decimal(10, 2)
+  subtotal          Decimal  @db.Decimal(10, 2)
+  taxRate           Decimal  @db.Decimal(5, 4)
+  taxAmount         Decimal  @db.Decimal(10, 2)
+  total             Decimal  @db.Decimal(10, 2)
+  
+  currency          String   @default("TRY")
+  
+  // Track how much of this item has been paid
+  paidQuantity      Int      @default(0)
+  remainingQuantity Int      // Calculated: quantity - paidQuantity
+  
+  allocations       PaymentAllocation[]
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([billId])
+  @@map("bill_items")
+}
+
+// ============================================================================
+// PAYMENT ENTITIES
+// ============================================================================
+
+enum PaymentType {
+  FULL
+  SPLIT_EQUALLY
+  SELECTED_ITEMS
+  REMAINING
+  CUSTOM
+}
+
+enum PaymentStatus {
+  CREATED
+  INITIATED
+  REQUIRES_ACTION
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELED
+  EXPIRED
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  billId            String
+  bill              Bill          @relation(fields: [billId], references: [id])
+  
+  sessionId         String
+  session           CustomerSession @relation(fields: [sessionId], references: [id])
+  
+  type              PaymentType
+  status            PaymentStatus @default(CREATED)
+  
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("TRY")
+  
+  // For split equally
+  splitCount        Int?
+  
+  // Provider reference
+  providerPaymentId String?       @unique
+  providerName      String        @default("mock")
+  
+  // 3D Secure / redirect URL
+  redirectUrl       String?
+  
+  // Metadata
+  metadata          Json?
+  
+  allocations       PaymentAllocation[]
+  attempts          PaymentAttempt[]
+  webhookEvents     WebhookEvent[]
+  
+  initiatedAt       DateTime?
+  completedAt       DateTime?
+  expiresAt         DateTime?
+  
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([billId, status])
+  @@index([sessionId])
+  @@index([status, createdAt])
+  @@index([providerPaymentId])
+  @@map("payments")
+}
+
+model PaymentAttempt {
+  id                String        @id @default(uuid())
+  paymentId         String
+  payment           Payment       @relation(fields: [paymentId], references: [id])
+  
+  attemptNumber     Int
+  
+  // Request/Response logging (sensitive data masked)
+  requestPayload    Json
+  responsePayload   Json?
+  
+  status            String
+  errorCode         String?
+  errorMessage      String?
+  
+  providerRequestId String?
+  
+  duration          Int?          // milliseconds
+  
+  createdAt         DateTime      @default(now())
+
+  @@index([paymentId])
+  @@map("payment_attempts")
+}
+
+model PaymentAllocation {
+  id          String   @id @default(uuid())
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+  
+  billItemId  String
+  billItem    BillItem @relation(fields: [billItemId], references: [id])
+  
+  quantity    Int
+  amount      Decimal  @db.Decimal(10, 2)
+  currency    String   @default("TRY")
+  
+  createdAt   DateTime @default(now())
+
+  @@index([paymentId])
+  @@index([billItemId])
+  @@map("payment_allocations")
+}
+
+// ============================================================================
+// SESSION & SECURITY
+// ============================================================================
+
+model CustomerSession {
+  id              String    @id @default(uuid())
+  billId          String
+  bill            Bill      @relation(fields: [billId], references: [id])
+  
+  token           String    @unique
+  
+  // IP and user agent for security
+  ipAddress       String?
+  userAgent       String?
+  
+  expiresAt       DateTime
+  lastAccessedAt  DateTime  @default(now())
+  
+  payments        Payment[]
+  idempotencyKeys IdempotencyRecord[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([token])
+  @@index([billId])
+  @@index([expiresAt])
+  @@map("customer_sessions")
+}
+
+model IdempotencyRecord {
+  id              String          @id @default(uuid())
+  key             String
+  sessionId       String
+  session         CustomerSession @relation(fields: [sessionId], references: [id])
+  
+  requestPayload  Json
+  responsePayload Json
+  
+  expiresAt       DateTime
+  
+  createdAt       DateTime        @default(now())
+
+  @@unique([key, sessionId])
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}
+
+// ============================================================================
+// WEBHOOK & EVENTS
+// ============================================================================
+
+model WebhookEvent {
+  id              String   @id @default(uuid())
+  paymentId       String?
+  payment         Payment? @relation(fields: [paymentId], references: [id])
+  
+  provider        String
+  eventType       String
+  
+  // Raw payload for audit
+  rawPayload      Json
+  signature       String?
+  
+  processed       Boolean  @default(false)
+  processedAt     DateTime?
+  
+  errorMessage    String?
+  retryCount      Int      @default(0)
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([paymentId, processed])
+  @@index([processed, createdAt])
+  @@map("webhook_events")
+}
+
+// ============================================================================
+// AUDIT & LOGGING
+// ============================================================================
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  
+  actor       String   // userId or 'system'
+  action      String   // e.g., 'payment.created'
+  
+  entityType  String   // e.g., 'payment', 'bill'
+  entityId    String
+  
+  changes     Json?    // before/after snapshot
+  metadata    Json?
+  
+  ipAddress   String?
+  userAgent   String?
+  
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

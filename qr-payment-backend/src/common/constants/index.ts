@@ -1,0 +1,94 @@
+/**
+ * Application-wide constants
+ * Following coding standards: UPPER_SNAKE_CASE for constants
+ */
+
+export const CURRENCY = {
+  TRY: 'TRY',
+  USD: 'USD',
+  EUR: 'EUR',
+} as const;
+
+export const DECIMAL_PLACES = 2;
+
+export const PAYMENT_LIMITS = {
+  MIN_AMOUNT: '1.00',
+  MAX_AMOUNT: '100000.00',
+} as const;
+
+export const TIMEOUTS = {
+  PAYMENT_TIMEOUT_MS: 300000, // 5 minutes
+  LOCK_TIMEOUT_MS: 30000, // 30 seconds
+  PROVIDER_TIMEOUT_MS: 30000, // 30 seconds
+} as const;
+
+export const RETRY_CONFIG = {
+  MAX_ATTEMPTS: 3,
+  INITIAL_DELAY_MS: 1000,
+  MAX_DELAY_MS: 10000,
+  BACKOFF_MULTIPLIER: 2,
+} as const;
+
+export const SESSION_CONFIG = {
+  QR_TOKEN_EXPIRATION_SECONDS: 1800, // 30 minutes
+  CUSTOMER_SESSION_EXPIRATION_SECONDS: 3600, // 1 hour
+  IDEMPOTENCY_TTL_SECONDS: 86400, // 24 hours
+} as const;
+
+export const RATE_LIMITS = {
+  GLOBAL_TTL_MS: 900000, // 15 minutes
+  GLOBAL_MAX: 100,
+  PAYMENT_TTL_MS: 900000, // 15 minutes
+  PAYMENT_MAX: 5,
+} as const;
+
+export const REDIS_KEYS = {
+  LOCK_PREFIX: 'lock:',
+  SESSION_PREFIX: 'session:',
+  IDEMPOTENCY_PREFIX: 'idempotency:',
+  RATE_LIMIT_PREFIX: 'rate-limit:',
+} as const;
+
+export const ERROR_CODES = {
+  // Validation errors (4xx)
+  INVALID_INPUT: 'INVALID_INPUT',
+  INVALID_QR_TOKEN: 'INVALID_QR_TOKEN',
+  EXPIRED_QR_TOKEN: 'EXPIRED_QR_TOKEN',
+  INVALID_SESSION: 'INVALID_SESSION',
+  EXPIRED_SESSION: 'EXPIRED_SESSION',
+  
+  // Business logic errors (4xx)
+  BILL_NOT_FOUND: 'BILL_NOT_FOUND',
+  BILL_ALREADY_PAID: 'BILL_ALREADY_PAID',
+  BILL_LOCKED: 'BILL_LOCKED',
+  INSUFFICIENT_BALANCE: 'INSUFFICIENT_BALANCE',
+  OVERPAYMENT_ATTEMPT: 'OVERPAYMENT_ATTEMPT',
+  INVALID_PAYMENT_TYPE: 'INVALID_PAYMENT_TYPE',
+  ITEMS_NOT_AVAILABLE: 'ITEMS_NOT_AVAILABLE',
+  
+  // Concurrency errors (409)
+  CONCURRENT_PAYMENT_CONFLICT: 'CONCURRENT_PAYMENT_CONFLICT',
+  LOCK_ACQUISITION_FAILED: 'LOCK_ACQUISITION_FAILED',
+  OPTIMISTIC_LOCK_FAILED: 'OPTIMISTIC_LOCK_FAILED',
+  
+  // Payment provider errors (4xx/5xx)
+  PAYMENT_DECLINED: 'PAYMENT_DECLINED',
+  INVALID_CARD: 'INVALID_CARD',
+  INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
+  PROVIDER_ERROR: 'PROVIDER_ERROR',
+  PROVIDER_TIMEOUT: 'PROVIDER_TIMEOUT',
+  
+  // System errors (5xx)
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  DATABASE_ERROR: 'DATABASE_ERROR',
+  REDIS_ERROR: 'REDIS_ERROR',
+} as const;
+
+export const SENSITIVE_FIELDS = [
+  'cardNumber',
+  'cvv',
+  'password',
+  'apiKey',
+  'secret',
+  'token',
+] as const;
