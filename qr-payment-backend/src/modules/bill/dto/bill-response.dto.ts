@@ -33,6 +33,12 @@ export class BillResponseDto {
   @ApiProperty({ example: 1 })
   tableNumber: number;
 
+  @ApiProperty({ example: 'Lezzet Durağı' })
+  restaurantName: string;
+
+  @ApiProperty({ example: 'https://example.com/image.jpg' })
+  restaurantImage: string;
+
   @ApiProperty({ example: 'OPEN' })
   status: string;
 

@@ -11,9 +11,10 @@ import { FullPaymentStrategy } from './domain/payment-types/full-payment.strateg
 import { RemainingBalanceStrategy } from './domain/payment-types/remaining-balance.strategy';
 import { SessionModule } from '../session/session.module';
 import { ProviderModule } from '../provider/provider.module';
+import { BillModule } from '../bill/bill.module';
 
 @Module({
-  imports: [SessionModule, ProviderModule],
+  imports: [SessionModule, ProviderModule, BillModule],
   controllers: [PaymentController, PaymentQuoteController],
   providers: [
     PaymentService,

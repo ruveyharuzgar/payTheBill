@@ -67,6 +67,8 @@ export class BillService {
     return {
       id: bill.id,
       tableNumber: bill.table.number,
+      restaurantName: bill.table.restaurantName || 'Restaurant',
+      restaurantImage: bill.table.restaurantImage || '',
       status: bill.status,
       subtotal: bill.subtotal.toString(),
       taxAmount: bill.taxAmount.toString(),

@@ -11,6 +11,8 @@ export interface BillWithItems extends Bill {
   items: BillItem[];
   table: {
     number: number;
+    restaurantName: string | null;
+    restaurantImage: string | null;
   };
 }
 
@@ -33,6 +35,8 @@ export class BillRepository {
         table: {
           select: {
             number: true,
+            restaurantName: true,
+            restaurantImage: true,
           },
         },
       },

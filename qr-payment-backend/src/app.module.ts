@@ -21,6 +21,7 @@ import { SessionModule } from './modules/session/session.module';
 import { BillModule } from './modules/bill/bill.module';
 import { PaymentModule } from './modules/payment/payment.module';
 import { ProviderModule } from './modules/provider/provider.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 // Filters
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -54,10 +55,10 @@ import { AppConfigService } from './config/config.service';
     BillModule,
     ProviderModule,
     PaymentModule,
+    AdminModule,
     
     // TODO: Add in next phases
     // WebhookModule,
-    // AdminModule,
   ],
   providers: [
     // Global exception filter
